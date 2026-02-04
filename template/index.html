@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PrimeCash Cloud Console</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        :root {
+            --bg: radial-gradient(circle at top, #0b1220, #020617);
+            --card: rgba(20, 30, 50, 0.85);
+            --border: rgba(59,130,246,.5);
+            --text: #e5e7eb;
+            --muted: #94a3b8;
+            --blue: #3b82f6;
+            --green: #22c55e;
+            --red: #ef4444;
+            --yellow: #eab308;
+        }
+
+        body.light {
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --border: #3b82f6;
+            --text: #020617;
+            --muted: #475569;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system;
+            margin: 0;
+            padding: 30px;
+            min-height: 100vh;
+        }
+
+        h1 { font-size: 22px; margin-bottom: 15px; }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .search {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text);
+            outline: none;
+        }
+
+        .btn {
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--text);
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 18px 20px;
+            margin-bottom: 14px;
+            border: 1px solid var(--border);
+            box-shadow: 0 0 25px rgba(59,130,246,.12);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .service-info {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .service-name { font-size: 16px; font-weight: 600; }
+
+        .badge {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            width: fit-content;
+            letter-spacing: .5px;
+        }
+
+        .up { background: rgba(34,197,94,.15); color: var(--green); }
+        .down { background: rgba(239,68,68,.15); color: var(--red); }
+        .unknown { background: rgba(148,163,184,.2); color: var(--muted); }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .dot { width: 8px; height: 8px; border-radius: 50%; }
+        .running { background: var(--green); }
+        .stopped { background: var(--red); }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(59,130,246,.15);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform .15s, opacity .15s;
+        }
+
+        .icon-btn img {
+            width: 20px;
+            height: 20px;
+        }
+
+        .icon-btn:hover { transform: scale(1.1); opacity: .85; }
+        .icon-btn.disabled { opacity: .4; pointer-events: none; }
+
+        .deploy-btn {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .progress-box {
+            width: 160px;
+            height: 6px;
+            background: #020617;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--blue);
+            transition: width .2s, background .2s;
+        }
+
+        input[type="file"] { display: none; }
+
+        .metrics { font-size: 11px; color: var(--muted); }
+    </style>
+</head>
+<body>
+
+<h1>PrimeCash X Console</h1>
+
+<div class="topbar">
+    <input class="search" placeholder="Search services..." onkeyup="filterServices(this.value)">
+    <button class="btn" onclick="toggleTheme()">🌗</button>
+    <a href="/history" class="btn">📜 History</a>
+</div>
+
+<div id="services">
+{% for s in services %}
+<div class="card service-card" data-name="{{ s }}">
+    <div class="service-info">
+        <div class="service-name">{{ s }}</div>
+
+        <div class="status">
+            <span class="dot {% if status[s] == 'active' %}running{% else %}stopped{% endif %}"></span>
+            {{ status[s] | upper }}
+        </div>
+
+        <span class="badge {% if health[s] == 'up' %}up{% elif health[s] == 'down' %}down{% else %}unknown{% endif %}">
+            {{ health[s] | upper }}
+        </span>
+
+        <div class="metrics">
+            CPU: {{ metrics[s].cpu if metrics[s].cpu else '-' }}% |
+            RAM: {{ metrics[s].mem_used if metrics[s].mem_used else '-' }} / {{ metrics[s].mem_max if metrics[s].mem_max else '-' }} MB
+        </div>
+
+        <div class="progress-box">
+            <div id="bar-{{ s }}" class="progress-bar"></div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="icon-btn {% if status[s] == 'active' %}disabled{% endif %}" onclick="location.href='/action/{{ s }}/start'">
+            <img src="/opt/primecash-dashboard/templates/static/icons/start.png">
+        </button>
+
+        <button class="icon-btn {% if status[s] != 'active' %}disabled{% endif %}" onclick="location.href='/action/{{ s }}/stop'">
+            <img src="/opt/primecash-dashboard/templates/static/icons/stop.png">
+        </button>
+
+        <button class="icon-btn" onclick="location.href='/action/{{ s }}/restart'">
+            <img src="/opt/primecash-dashboard/templates/static/icons/restart.png">
+        </button>
+
+        <label class="deploy-btn">
+            Deploy
+            <input type="file" id="file-{{ s }}" onchange="deploy('{{ s }}')">
+        </label>
+    </div>
+</div>
+{% endfor %}
+</div>
+
+<script>
+function filterServices(q) {
+    q = q.toLowerCase();
+    document.querySelectorAll(".service-card").forEach(card => {
+        const name = card.dataset.name.toLowerCase();
+        card.style.display = name.includes(q) ? "flex" : "none";
+    });
+}
+
+function toggleTheme() {
+    document.body.classList.toggle("light");
+    localStorage.setItem("theme", document.body.classList.contains("light") ? "light" : "dark");
+}
+
+if (localStorage.getItem("theme") === "light") {
+    document.body.classList.add("light");
+}
+
+function deploy(service) {
+    const file = document.getElementById("file-" + service).files[0];
+    if (!file) return;
+
+    const bar = document.getElementById("bar-" + service);
+    bar.style.width = "0%";
+    bar.style.background = "#3b82f6";
+
+    const formData = new FormData();
+    formData.append("jar", file);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/deploy/" + service, true);
+
+    xhr.upload.onprogress = e => {
+        if (e.lengthComputable) {
+            bar.style.width = Math.round((e.loaded / e.total) * 100) + "%";
+        }
+    };
+
+    xhr.onload = () => {
+        bar.style.background = xhr.status === 200 ? "#22c55e" : "#ef4444";
+        setTimeout(() => location.reload(), 1000);
+    };
+
+    xhr.send(formData);
+}
+</script>
+
+</body>
+</html>
